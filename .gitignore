@@ -1,0 +1,8 @@
+dist/
+*.rbxl
+*.rbxlx
+*.rbxm
+*.rbxmx
+__pycache__/
+.rojo/
+sourcemap.json
