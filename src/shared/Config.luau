@@ -2,12 +2,12 @@ local C = {}
 C.Size=15
 C.Cell=5
 C.Worlds={
- {name="Neon City",color=Color3.fromRGB(25,110,255),unlock=0},
- {name="Frozen Circuit",color=Color3.fromRGB(75,220,255),unlock=3},
- {name="Magma Core",color=Color3.fromRGB(255,85,40),unlock=8},
- {name="Lost Canopy",color=Color3.fromRGB(40,240,125),unlock=15},
- {name="Astral Drift",color=Color3.fromRGB(170,75,255),unlock=25},
- {name="Solar Vault",color=Color3.fromRGB(255,180,35),unlock=40},
+ {name="Neon City",color=Color3.fromRGB(25,110,255),unlock=0,loops=17,interval=.21,ghostCadence=4},
+ {name="Frozen Circuit",color=Color3.fromRGB(75,220,255),unlock=3,loops=13,interval=.20,ghostCadence=3},
+ {name="Magma Core",color=Color3.fromRGB(255,85,40),unlock=8,loops=10,interval=.19,ghostCadence=3},
+ {name="Lost Canopy",color=Color3.fromRGB(40,240,125),unlock=15,loops=7,interval=.19,ghostCadence=3},
+ {name="Astral Drift",color=Color3.fromRGB(170,75,255),unlock=25,loops=12,interval=.17,ghostCadence=3},
+ {name="Solar Vault",color=Color3.fromRGB(255,180,35),unlock=40,loops=8,interval=.17,ghostCadence=2},
 }
 C.Rarities={
  {"Common",500,{"Sunny","Tangerine","Sprout","Pebble"}},
