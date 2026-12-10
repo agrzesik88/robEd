@@ -99,7 +99,9 @@ local function refresh(d)
  stats.Text=string.format("Capsules %d   |   Shards %d   |   Clears %d   |   Best %d",d.tokens,d.shards,d.clears,d.best)
  for i,w in ipairs(C.Worlds) do
   local locked=d.clears<w.unlock
-  worldButtons[i].Text=w.name..(locked and ("  •  "..w.unlock.." clears") or "")
+  local total=0
+  for _,mode in ipairs(modes) do total+=(d.mastery[tostring(i)..":"..mode] or 0) end
+  worldButtons[i].Text=w.name..(locked and ("  •  "..w.unlock.." clears") or ("  •  "..total.." wins"))
   worldButtons[i].TextColor3=locked and Color3.fromRGB(140,150,175) or white
   worldButtons[i].BackgroundColor3=i==world and Color3.fromRGB(38,88,125) or dark
  end
@@ -153,7 +155,7 @@ remote.OnClientEvent:Connect(function(kind,data)
   origin=data.origin; playing=true; root.Visible=false; hud.Visible=true; pauseLabel.Visible=false
   info.Text=data.world.." | Move with WASD or arrows"
  elseif kind=="hud" then
-  info.Text=string.format("%s  |  Score %d  |  Lives %d  |  Left %d%s",data.world,data.score,data.lives,data.left,data.power>0 and ("  |  POWER "..data.power.."s") or "")
+  info.Text=string.format("%s  |  Score %d  |  Lives %d  |  Left %d%s",data.world,data.score,data.lives,data.left,(data.power>0 and ("  |  POWER "..data.power.."s") or "")..(data.timeLeft and ("  |  "..data.timeLeft.."s") or ""))
  elseif kind=="finish" then
   playing=false; root.Visible=true; hud.Visible=false; pauseLabel.Visible=false
   status.Text=string.format("%s   •   Score %d   •   Capsules +%d",data.cleared and "MAZE CLEARED!" or "Run ended",data.score,data.tokens)
