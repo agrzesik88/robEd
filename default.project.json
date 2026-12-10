@@ -1,0 +1,23 @@
+{
+  "name": "NeonMaze",
+  "tree": {
+    "$className": "DataModel",
+    "ReplicatedStorage": {
+      "NeonShared": {
+        "$path": "src/shared"
+      }
+    },
+    "ServerScriptService": {
+      "NeonServer": {
+        "$path": "src/server"
+      }
+    },
+    "StarterPlayer": {
+      "StarterPlayerScripts": {
+        "NeonClient": {
+          "$path": "src/client"
+        }
+      }
+    }
+  }
+}

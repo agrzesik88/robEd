@@ -1,0 +1,33 @@
+name: Build and test Roblox place
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install pinned Luau CLI
+        run: |
+          curl --fail --location --retry 3 https://github.com/luau-lang/luau/releases/download/0.748/luau-ubuntu.zip -o /tmp/luau.zip
+          unzip -q /tmp/luau.zip -d /tmp/luau
+          chmod +x /tmp/luau/luau /tmp/luau/luau-compile
+      - name: Compile every Luau script
+        run: |
+          set -e
+          while IFS= read -r -d '' file; do
+            /tmp/luau/luau-compile "$file" >/dev/null
+          done < <(find src tests -name '*.luau' -print0)
+      - name: Run game logic tests
+        run: python3 scripts/test.py /tmp/luau/luau
+      - name: Build Roblox Studio place
+        run: python3 scripts/build.py
+      - name: Upload place
+        uses: actions/upload-artifact@v4
+        with:
+          name: NeonMaze-Studio
+          path: dist/NeonMaze.rbxlx
+          if-no-files-found: error
