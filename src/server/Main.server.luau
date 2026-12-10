@@ -50,7 +50,7 @@ local function cleanup(p)
  if a then sessions[p]=nil; a.folder:Destroy() end
 end
 local function hud(p,a)
- send(p,"hud",{score=a.score,lives=a.lives,left=a.left,power=math.max(0,math.ceil(a.power-os.clock())),world=C.Worlds[a.world].name,mode=a.mode})
+ send(p,"hud",{score=a.score,lives=a.lives,left=a.left,power=math.max(0,math.ceil(a.power-os.clock())),world=C.Worlds[a.world].name,mode=a.mode,timeLeft=a.mode=="Sprint" and math.max(0,math.ceil(180-a.age)) or nil})
 end
 local function finish(p,a,cleared)
  if sessions[p]~=a then return end
@@ -73,9 +73,10 @@ local function start(p,world,mode)
  if type(world)~="number" or world%1~=0 or not C.Worlds[world] or d.clears<C.Worlds[world].unlock then return end
  if mode~="Explore" and mode~="Challenge" and mode~="Sprint" then return end
  local seed=mode=="Sprint" and (math.floor(os.time()/86400)*100+world) or rng:NextInteger(1,1000000000)
- local grid,spawn=M.generate(n,seed,10+world)
+ local rules=C.Worlds[world]
+ local grid,spawn=M.generate(n,seed,rules.loops)
  local folder=Instance.new("Folder"); folder.Name=tostring(p.UserId); folder.Parent=arenas
- local a={origin=Vector3.new(slots[p]*100,0,0),folder=folder,grid=grid,spawn=spawn,pos=spawn,dir=0,want=0,score=0,lives=mode=="Challenge" and 1 or 3,left=0,power=0,immune=os.clock()+2,world=world,mode=mode,step=0,age=0,ghosts={},pellets={},powers={},rng=Random.new(seed+1),began=false,paused=false}
+ local a={origin=Vector3.new(slots[p]*100,0,0),folder=folder,grid=grid,spawn=spawn,pos=spawn,dir=0,want=0,score=0,lives=mode=="Challenge" and 1 or 3,left=0,power=0,immune=os.clock()+2,world=world,mode=mode,step=0,age=0,ghosts={},pellets={},powers={},rng=Random.new(seed+1),began=false,paused=false,nextTick=os.clock(),tweens={}}
  sessions[p]=a
  local theme=C.Worlds[world].color
  part(folder,"Floor",Vector3.new(n*C.Cell,1,n*C.Cell),a.origin-Vector3.new(0,.6,0),Color3.fromRGB(9,12,24),Enum.Material.SmoothPlastic)
@@ -101,30 +102,43 @@ local function start(p,world,mode)
  end
  local skin=passes[p] and passes[p].equipped and 25 or d.equipped
  a.avatar=part(folder,"Runner",Vector3.new(3,3,3),point(a,spawn,1.65),C.Skins[skin].color,Enum.Material.Neon,true)
+ local function eye(body,x)
+  local v=part(folder,"Eye",Vector3.new(.42,.52,.38),body.Position+Vector3.new(x,.62,1.08),Color3.fromRGB(15,20,35),Enum.Material.SmoothPlastic,true)
+  v.Massless=true
+  local weld=Instance.new("WeldConstraint"); weld.Part0=body; weld.Part1=v; weld.Parent=v; v.Anchored=false
+ end
+ eye(a.avatar,-.53); eye(a.avatar,.53)
  local colors={Color3.fromRGB(255,60,90),Color3.fromRGB(80,230,255),Color3.fromRGB(255,100,210),Color3.fromRGB(255,140,35)}
  for i=1,math.min(#far,math.min(4,2+math.floor(world/2)+(mode=="Challenge" and 1 or 0))) do
   local k=table.remove(far,a.rng:NextInteger(1,#far))
   local body=part(folder,"Ghost",Vector3.new(2.8,2.8,2.8),point(a,k,1.5),colors[i],Enum.Material.Neon,true)
+  eye(body,-.48); eye(body,.48)
   table.insert(a.ghosts,{pos=k,home=k,body=body,color=colors[i],index=i})
  end
  send(p,"start",{origin=a.origin,world=C.Worlds[world].name}); hud(p,a)
  task.spawn(event,p,"MazeStarted",1)
 end
 local function move(a,body,k,y,seconds)
- Tween:Create(body,TweenInfo.new(seconds,Enum.EasingStyle.Linear),{Position=point(a,k,y)}):Play()
+ if a.tweens[body] then a.tweens[body]:Cancel() end
+ local tween=Tween:Create(body,TweenInfo.new(seconds,Enum.EasingStyle.Linear),{CFrame=CFrame.new(point(a,k,y))})
+ a.tweens[body]=tween; tween:Play()
+end
+local function snap(a,body,k,y)
+ if a.tweens[body] then a.tweens[body]:Cancel(); a.tweens[body]=nil end
+ body.CFrame=CFrame.new(point(a,k,y))
 end
 local function collide(p,a,g)
  if a.pos~=g.pos then return false end
  if a.power>os.clock() then
-  a.score+=150; g.pos=g.home; g.body.Position=point(a,g.home,1.5); send(p,"sound","ghost")
+  a.score+=150; g.pos=g.home; snap(a,g.body,g.home,1.5); send(p,"sound","ghost")
   return false
  end
  if a.immune>os.clock() then return false end
  a.lives-=1; send(p,"sound","hit")
  if a.lives<=0 then finish(p,a,false); return true end
- a.pos=a.spawn; a.dir=0; a.want=0; a.began=false; a.avatar.Position=point(a,a.spawn,1.65)
+ a.pos=a.spawn; a.dir=0; a.want=0; a.began=false; snap(a,a.avatar,a.spawn,1.65)
  a.immune=os.clock()+2; a.power=0
- for _,ghost in ipairs(a.ghosts) do ghost.pos=ghost.home; ghost.body.Position=point(a,ghost.home,1.5) end
+ for _,ghost in ipairs(a.ghosts) do ghost.pos=ghost.home; snap(a,ghost.body,ghost.home,1.5) end
  return true
 end
 local function tick(p,a,interval)
@@ -146,7 +160,7 @@ local function tick(p,a,interval)
  for _,g in ipairs(a.ghosts) do
   local powered=a.power>os.clock()
   g.body.Color=powered and Color3.fromRGB(70,80,255) or g.color
-  local cadence=a.mode=="Challenge" and 2 or 3
+  local cadence=a.mode=="Challenge" and 2 or C.Worlds[a.world].ghostCadence
   if (a.step+g.index)%cadence==0 then
    local choices={}
    for dir=1,4 do local nk=M.next(a.grid,n,g.pos,dir); if nk then table.insert(choices,nk) end end
@@ -201,7 +215,16 @@ remote.OnServerEvent:Connect(function(p,action,x,y)
  elseif action=="start" then start(p,x,y)
  elseif action=="dir" and a and type(x)=="number" and x%1==0 and x>=1 and x<=4 then a.want=x; a.began=true
  elseif action=="pause" and a then
-  if a.mode~="Sprint" then a.paused=not a.paused; send(p,"pause",a.paused) end
+  if a.mode~="Sprint" then
+   a.paused=not a.paused
+   if a.paused then a.pauseAt=now else
+    local elapsed=now-(a.pauseAt or now)
+    if a.power>a.pauseAt then a.power+=elapsed end
+    if a.immune>a.pauseAt then a.immune+=elapsed end
+    a.nextTick=now; a.pauseAt=nil
+   end
+   send(p,"pause",a.paused)
+  end
  elseif action=="quit" and a then cleanup(p); send(p,"finish",{cleared=false,score=0,tokens=0}); profile(p)
  elseif not a then
   if action=="roll" then
@@ -217,11 +240,15 @@ remote.OnServerEvent:Connect(function(p,action,x,y)
 end)
 task.spawn(function()
  while not closing do
-  local interval=.18
-  task.wait(interval)
+  task.wait(.035)
+  local now=os.clock()
   for p,a in pairs(sessions) do
    if not P.get(p) then cleanup(p); send(p,"finish",{cleared=false,score=0,tokens=0}); send(p,"status","Profile expired. Please rejoin.")
-   else tick(p,a,interval) end
+   elseif now>=a.nextTick then
+    local interval=C.Worlds[a.world].interval
+    a.nextTick=now+interval
+    tick(p,a,interval)
+   end
   end
  end
 end)
